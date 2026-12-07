@@ -5,8 +5,8 @@ import { recruiterFacts } from "./recruiter-intent"
 
 // A transposed pair in an introduction is common on a phone. Keep corrections
 // local to this grammar so other people's names and project titles stay intact.
-const spellings = new Map([["abt", "about"], ["tel", "tell"]])
-for (const word of ["tell", "about", "johnpaul"]) {
+const spellings = new Map([["abt", "about"], ["tel", "tell"], ["liek", "like"], ["portfloio", "portfolio"], ["portflio", "portfolio"]])
+for (const word of ["tell", "about", "johnpaul", "portfolio"]) {
   for (let i = 1; i < word.length; i++) {
     const swapped = word.slice(0, i - 1) + word[i] + word[i - 1] + word.slice(i + 1)
     spellings.set(swapped, word)
@@ -18,6 +18,7 @@ function introductionWords(question: string) {
     .replace(/\b[a-z]+\b/g, (word) => spellings.get(word) ?? word)
     .trim().replace(/\s+/g, " ")
     .replace(/^(?:hi|hey|hello|good morning|good afternoon|good evening) /, "")
+    .replace(/^how can you help me(?: out)?(?: like)? (?:can|could|would) you /, "")
     .replace(/^please /, "").replace(/^(?:can|could|would) you /, "").replace(/^please /, "")
     .replace(/ (?:please|thanks|thank you)$/, "")
 }
@@ -31,6 +32,10 @@ const introductionForms = [
   /^(?:(?:tell me about|what is|whats|give me) )?@s (?:bio|biography|background|profile|story)$/,
   /^(?:(?:give me|share|show me) )?(?:(?:a|an|the) )?(?:(?:quick|short|brief) )?(?:bio|biography|background|overview|introduction|profile|summary)(?: (?:of|on|to|for) @)?$/,
   /^(?:who is|whos) (?:the (?:person|developer) )?behind (?:this|the) (?:site|website|portfolio)$/,
+  /^(?:who is|whos|tell me about|describe|explain(?: me| to me)?|introduce(?: me to)?|what can you tell me about) (?:the|this) (?:portfolio|website|site) (?:person|owner|creator|developer)$/,
+  /^(?:who is|whos|tell me about|describe|explain(?: me| to me)?|introduce(?: me to)?|what can you tell me about) (?:the|this) (?:person|owner|creator|developer) (?:behind|of|who (?:made|built|owns)) (?:this|the) (?:site|website|portfolio)$/,
+  /^(?:who is|whos|tell me about|describe|introduce(?: me to)?|what can you tell me about) (?:the|this) (?:person|owner|creator|developer) whose (?:site|website|portfolio) this is$/,
+  /^(?:whose (?:site|website|portfolio) is this|who does this (?:site|website|portfolio) belong to|who is this (?:site|website|portfolio) (?:for|about))$/,
 ]
 
 function matchesIntroduction(words: string, allowPronouns: boolean) {

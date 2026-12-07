@@ -38,6 +38,15 @@ async function check(browser, mobile) {
         links: await reply.getByRole("link").evaluateAll(links => links.map(link => link.href)),
       }
     }
+    const greeting = await ask("hey")
+    assert.match(greeting.text, /good to meet you/i)
+    const introduction = await ask("how can you help me out liek can you explain me this portfloio person")
+    assert.match(introduction.text, /Johnpaul K Reju/i)
+    assert.match(introduction.text, /full[- ]stack AI engineer/i)
+    assert.match((await ask("Tell me about him")).text, /Johnpaul K Reju/i)
+    assert.match((await ask("Where did he study?")).text, /Kristu Jayanti/i)
+    await chat.getByRole("button", { name: "Start a new chat", exact: true }).click()
+
     const first = "Where did Johnpaul study?"
     const study = await ask(first)
     assert.match(study.text, /Kristu Jayanti/)
@@ -106,6 +115,15 @@ async function check(browser, mobile) {
     assert.match(internal.text, /overview|purpose|public|private|discuss|share/i)
     assert.doesNotMatch(offlinePlan.text + internal.text, /PRODUCT\.md|exported ZIP|community garden watering|five planning prompts/i)
     console.log("Passed hiring evidence, compensation contact, offline interview referral and project disclosure")
+
+    await chat.getByRole("button", { name: "Start a new chat", exact: true }).click()
+    await ask("hey")
+    const offlineIntro = await ask("how can you help me out liek can you explain me this portfloio person")
+    assert.match(offlineIntro.text, /Johnpaul K Reju/i)
+    assert.match(offlineIntro.text, /full[- ]stack AI engineer/i)
+    assert.match((await ask("Tell me about him")).text, /Johnpaul K Reju/i)
+    assert.match((await ask("Where did he study?")).text, /Kristu Jayanti/i)
+    console.log("Passed the reported introduction with and without the API")
   } finally {
     await page.close()
   }

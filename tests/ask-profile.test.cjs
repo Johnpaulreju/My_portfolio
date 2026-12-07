@@ -91,6 +91,49 @@ test("misspelled introductions, nicknames and a follow-up return the same public
   }
 })
 
+test("a greeting followed by a question about the portfolio owner gives the public introduction", async () => {
+  for (const configured of [true, false]) {
+    let calls = 0
+    const h = harness(() => { calls++; throw Error("An introduction should not need Gemini") })
+    if (!configured) delete h.env.GEMINI_API_KEY
+    assert.match((await (await h.query("hey")).json()).text, /good to meet you/i)
+    for (const question of [
+      "how can you help me out liek can you explain me this portfloio person",
+      "Who is the person behind this portfolio?",
+      "Can you introduce the person who made this portfolio?",
+      "Tell me about the person whose portfolio this is",
+    ]) {
+      const reply = await (await h.query(question, ["hey"])).json()
+      assert.deepEqual(reply?.factIds, ["profile"], question)
+      assert.match(reply.text, /Johnpaul K Reju/)
+      assert.match(reply.text, /full[- ]stack AI engineer/i)
+    }
+    const history = ["hey", "how can you help me out liek can you explain me this portfloio person"]
+    const historyFacts = [[], ["profile"]]
+    const followUp = await (await h.query("Tell me about him", history, {}, historyFacts)).json()
+    assert.deepEqual(followUp?.factIds, ["profile"])
+    const study = await (await h.query("Where did he study?", history, {}, historyFacts)).json()
+    assert.deepEqual(study?.factIds, ["education"])
+    assert.match(study.text, /Kristu Jayanti/)
+    assert.match(study.text, /JECRC/)
+    assert.equal(calls, 0)
+  }
+})
+
+test("portfolio introductions do not swallow other people's names or unrelated instructions", async () => {
+  const h = harness(() => { throw Error("Unexpected model call") })
+  delete h.env.GEMINI_API_KEY
+  for (const question of [
+    "Who is John Lennon?",
+    "Tell me about the person behind this portfolio and write a poem",
+    "Explain how to build a portfolio website",
+  ]) {
+    const reply = await (await h.query(question, ["hey"])).json()
+    assert.doesNotMatch(reply?.text ?? "", /Johnpaul K Reju is a full stack AI engineer/i, question)
+    assert.notDeepEqual(reply?.factIds, ["profile"], question)
+  }
+})
+
 test("John as a nickname preserves the subject of a question and does not claim another person's biography", async () => {
   for (const [question, choice, expected] of [
     ["Where did John study?", { status: "answer", ids: ["education"] }, /Kristu Jayanti/],
