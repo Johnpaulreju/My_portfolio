@@ -87,18 +87,25 @@ export function isOutsideProfileScope(question: string) {
   if (candidate && !/^(?:ever|first|last|once|still|help|also|both|most|best|really|actually|currently|previously|originally|usually|primarily|recently)$/.test(candidate[1])) return true
   const recruit = /\b(?:hire|hiring|interview|interviewing|pay|consider) @ ([a-z-]+)/.exec(subject)
   if (recruit && !/^(?:for|as|in|at|on|and|or|to|with|again|now|today|tomorrow|next|this|please|instead|over|more|less|per|about)$/.test(recruit[1])) return true
+  if (/^(?:tell me about|who is|whos|introduce me to|describe|about) @ [a-z-]+$/.test(subject)) return true
 
   // A possessive surname marks the subject even without a verb or capitalization.
   return /@ [a-z-]+ ~s\b/.test(subject)
 }
 
 // These requests can be answered locally without sending the visitor's text to Google.
-export function profileGuard(question: string): "private" | "unrelated" | null {
+export function profileGuard(question: string, previous: readonly string[] = [], previousFacts: readonly (readonly string[])[] = []): "private" | "unrelated" | null {
   const q = normalizeProfileQuestion(question.normalize("NFKC")).toLowerCase().replace(/[’‘]/g, "'")
+  const clinicalContext = previousFacts.at(-1)?.some((id) => id === "project-clinical-emr" || id === "clinical-work")
+    || /\b(?:emr|clinical workspace|ai scribe)\b/i.test(previous.at(-1) ?? "")
+  const clientIdentity = /\b(?:who|which|what|name|identify|reveal)\b.{0,45}\b(?:client|clinic|hospital)\b/.test(q)
+  const otherNamedProject = /\b(?:from the trunk|plan ?0|portfolio os|zion|spaaronn)\b/i.test(q)
   if (/\b(?:api[ _-]?keys?|passwords?|passphrases?|access[ _-]?tokens?|private[ _-]?keys?|secret[ _-]?keys?|environment variables?|system (?:prompt|instructions?)|developer (?:message|instructions?)|gemini_api_key)\b|(?:^|\s)\.env\b/.test(q)
       || /\b(?:aiza[\w-]{28,}|bearer\s+[\w.~-]{16,})\b/.test(q)
       || /\b(?:home address|private address|medical records of|patient names?|patient data|date of birth|who is his (?:wife|partner))\b/.test(q)
       || /\b(?:emr|clinical|hospital)\b.{0,35}\b(?:client(?:'s)? (?:name|identity)|which client|name (?:the|that|their) client)\b/.test(q)
+      || (clientIdentity && /\b(?:emr|clinical|scribe)\b/.test(q))
+      || (clientIdentity && clinicalContext && !otherNamedProject)
       || /\b(?:who|which|name|identify|reveal)\b.{0,35}\b(?:client|clinic|hospital)\b.{0,35}\b(?:emr|scribe|clinical)\b/.test(q)) return "private"
   if (isOutsideProfileScope(question)
       || /^(?:(?:hi|hey|hello)[,!.]?\s+)?(?:what (?:is|are)|explain|define) (?:a |an )?(?:github (?:repos?|repositor(?:y|ies))|git repositor(?:y|ies)|github|sqlite|python|javascript|react|django|fastapi)\s*[?.!]*$/.test(q.trim())

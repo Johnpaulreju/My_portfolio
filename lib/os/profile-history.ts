@@ -10,7 +10,7 @@ export function publicProfileHistory(questions: readonly string[], answerIds: re
     const turn = questions[index]
     if (courtesyReply(turn)) continue
     const ids = answerIds[index] ?? []
-    const blocked = profileGuard(turn)
+    const blocked = profileGuard(turn, previous, previousFacts)
     const scoped = !blocked && (mayAskAboutProfile(turn, previous, previousFacts) || isPortfolioIntroduction(turn, previous)
       || !!resolveProfileConversation(turn, previous, previousFacts))
     if (blocked || (!scoped && !ids.length)) {

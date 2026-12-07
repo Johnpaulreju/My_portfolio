@@ -37,13 +37,13 @@ async function answer(request: ChatRequest | null) {
     }
     const { question } = request
     const { previous, previousFacts } = publicProfileHistory(request.previous, request.previousFacts)
-    const guard = profileGuard(question)
+    const guard = profileGuard(question, previous, previousFacts)
     if (guard) return store.finish(request, profileResponses[guard])
     if (isPortfolioIntroduction(question, previous)) return store.finish(request, offlineProfileFacts(["profile"]))
     const match = resolveProfileConversation(question, previous, previousFacts) ?? fallbackProfileSelection(question, previous, previousFacts)
     if (match) return store.finish(request, "ids" in match ? offlineProfileFacts(match.ids) : { text: match.clarification, links: [] })
     const scoped = mayAskAboutProfile(question, previous, previousFacts)
-    store.finish(request, scoped ? profileResponses.unknown : profileResponses.unrelated)
+    store.finish(request, scoped ? profileResponses.unknown : profileResponses.notUnderstood)
   } catch {
     if (!request.signal.aborted) store.fail(request)
   }

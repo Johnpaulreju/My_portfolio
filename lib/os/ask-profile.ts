@@ -9,6 +9,7 @@ export const profileResponses = {
   private: { text: "I can share Johnpaul’s published work and contact information. That detail is private.", links: [] },
   unrelated: { text: "I’m here to answer questions about Johnpaul. Would you like to explore his projects, experience or education?", links: [] },
   unknown: { text: "Johnpaul hasn’t shared that detail in his public portfolio. Is there a project or part of his background you’d like to explore?", links: [] },
+  notUnderstood: { text: "I’m not sure I understood. You can ask about Johnpaul’s projects, experience or education.", links: [] },
   clarify: { text: "Which project, employer or college do you mean?", links: [] },
 } satisfies Record<string, ProfileReply>
 
@@ -21,7 +22,7 @@ export async function askProfile(
   if (question.length > 1000) return null
   const courtesy = courtesyReply(question)
   if (courtesy) return { text: courtesy, links: [] }
-  const guard = profileGuard(question)
+  const guard = profileGuard(question, previous, previousFacts)
   if (guard) return profileResponses[guard]
   try {
     // Allow for the provider deadline plus the optional public repository lookup.
