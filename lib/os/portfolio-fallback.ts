@@ -11,6 +11,8 @@ export function fallbackProfileSelection(question: string, previous: readonly st
   const simpler = question.toLowerCase().replace(/[’‘]/g, "'").trim()
     .replace(/[?!.]+$/, "").replace(/^(?:hi|hello|hey)[!,]?\s+/, "")
     .replace(/^(?:(?:can|would|could) you (?:please )?|please )/, "")
+    .replace(/^(?:explain|describe) (?:his |the )?project /, "tell me about ")
+    .replace(/^tell me (?:about )?(his github (?:profile|account|handle))$/, "show me $1")
     .replace(/^(?:give me (?:a |an )?(?:(?:quick|brief|short) )?(?:rundown|overview|summary) of|walk me through|tell me a (?:little|bit) (?:more )?about|i'd (?:love|like) to (?:learn|know) more about) /, "tell me about ")
     .replace(/^(?:point me to|send me|where (?:can|could) i (?:take a look at|check out|browse|read|see)) /, "show me ")
     .replace(/\b(?:source files|codebase|source repository)\b/g, "source code")

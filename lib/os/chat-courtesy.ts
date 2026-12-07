@@ -6,6 +6,8 @@ export function courtesyReply(question: string): string | undefined {
   const words = question.toLowerCase().trim().replace(/[’']/g, "").replace(/[.,!?…\s]+/g, " ").trim()
   if (/^👋[🏻-🏿]?$/u.test(words)) return hello
   const text = words.replace(/(?:^👋[🏻-🏿]?\s*|\s*👋[🏻-🏿]?$)/gu, "")
+  if (/^(?:who am i (?:talking|speaking) to|who are you|what are you)$/.test(text))
+    return "I’m MyGPT, Johnpaul’s portfolio assistant. I can tell you about his projects, experience, education and how to contact him."
   const greeting = /^(?:hi+|hello|hey+|good morning|good afternoon|good evening)(?: (?:there|johnpaul|jp|mygpt))?(?= |$)/
   const remainder = text.replace(greeting, "").trim()
   if (text && !remainder) return hello

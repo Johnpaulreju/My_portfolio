@@ -16,6 +16,9 @@ export function publicProfileHistory(questions: readonly string[], answerIds: re
     if (blocked || (!scoped && !ids.length)) {
       previous.length = 0
       previousFacts.length = 0
+      // Retain the topic boundary without forwarding the original unrelated or private text.
+      previous.push("Previous unrelated question")
+      previousFacts.push([])
       continue
     }
     // For a pronoun-only turn at the edge of the window, the answer's IDs retain the subject.

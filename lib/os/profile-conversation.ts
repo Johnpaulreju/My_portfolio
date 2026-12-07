@@ -1,6 +1,7 @@
 import { courtesyReply } from "./chat-courtesy"
 import { PROJECTS } from "./content"
 import { recruiterFacts } from "./recruiter-intent"
+import { normalizeProfileQuestion } from "./profile-intent"
 
 type RequestType = "overview" | "work" | "repository" | "website" | "demo" | "campus"
 type State = { subjects: string[]; places?: string[]; pending?: RequestType; recruiting?: boolean; limitedProject?: boolean }
@@ -101,7 +102,8 @@ const basicQuestions: [RegExp, string][] = [
 
 function turn(question: string, state: State): { selection: Selection; subjects: string[]; request?: RequestType } | undefined {
   const explicit: string[] = []
-  const q = normalize(question.replace(/([a-z])[’']s\b/gi, "$1 's")).replace(namedSubject, (name) => {
+  const normalizedQuestion = normalizeProfileQuestion(question)
+  const q = normalize(normalizedQuestion.replace(/([a-z])[’']s\b/gi, "$1 's")).replace(namedSubject, (name) => {
     explicit.push(names.get(name)!)
     return "@"
   }).replace(/@ s\b/g, "@").replace(/\b(?:john(?: ?paul)?(?: k)?(?: reju)? s|jp s|your)\b/g, "his")
@@ -118,7 +120,7 @@ function turn(question: string, state: State): { selection: Selection; subjects:
   function facts(ids: string[]) {
     return { selection: { ids }, subjects: subjectsOf(ids) }
   }
-  const recruiting = recruiterFacts(question, state.recruiting)
+  const recruiting = recruiterFacts(normalizedQuestion, state.recruiting)
   if (recruiting) return facts(recruiting)
   const subjects = named.length ? named : state.subjects
   const employerWork = /\b(?:employer|client|company|professional|commercial|internal|workplace) (?:work|projects?|systems?)\b/.test(q)
@@ -140,7 +142,8 @@ function turn(question: string, state: State): { selection: Selection; subjects:
   const basic = basicQuestions.find(([pattern]) => pattern.test(q))
   if (basic) return facts([basic[1]])
   if (/^(?:which school|what school|high school|primary school|secondary school|schooling)$/.test(q)
-    || /^(?:which|what) (?:high |primary |secondary )?school did he (?:attend|go to)$/.test(q)) return facts(["schooling"])
+    || /^(?:which|what) (?:high |primary |secondary )?school did he (?:attend|go to)$/.test(q)
+    || /^where did he (?:go to|attend) (?:high |primary |secondary )?school$/.test(q)) return facts(["schooling"])
 
   if (words.every((word) => linkWords.has(word)) && /\b(github|repo|repos|repositories|repository|source code|link|links|website|url|site|demo)\b/.test(q)) {
     if (!aboutOwner && !/^(?:(?:show|give|share) (?:me )?(?:the )?)?(?:github(?: profile| links?)?|(?:public )?(?:repos?|repositories)|which projects have (?:public )?github links?)$/.test(q)) return undefined

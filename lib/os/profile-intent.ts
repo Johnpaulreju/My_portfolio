@@ -3,19 +3,33 @@ import { PUBLISHED_ARTICLES } from "./blog"
 import { PROJECTS, TIMELINE } from "./content"
 import { recruiterFacts } from "./recruiter-intent"
 
-// A transposed pair in an introduction is common on a phone. Keep corrections
-// local to this grammar so other people's names and project titles stay intact.
-const spellings = new Map([["abt", "about"], ["tel", "tell"], ["liek", "like"], ["portfloio", "portfolio"], ["portflio", "portfolio"]])
-for (const word of ["tell", "about", "johnpaul", "portfolio"]) {
+// Correct a small vocabulary of portfolio terms. We never guess arbitrary names
+// or apply edit distance, so a different person or project remains distinct.
+const spellings = new Map([
+  ["abt", "about"], ["tel", "tell"], ["liek", "like"],
+  ["portfloio", "portfolio"], ["portflio", "portfolio"], ["porfolio", "portfolio"],
+  ["proejcts", "projects"], ["proejct", "project"], ["prjects", "projects"],
+  ["skils", "skills"], ["skil", "skill"], ["stdy", "study"],
+  ["coleg", "college"], ["colleg", "college"], ["wher", "where"],
+  ["expereince", "experience"], ["experiance", "experience"], ["educaton", "education"],
+  ["shoudl", "should"], ["pakage", "package"], ["inteview", "interview"],
+])
+for (const word of ["tell", "about", "johnpaul", "portfolio", "project", "projects", "experience", "education", "skills", "github", "college", "university", "study", "package", "interview", "should"]) {
   for (let i = 1; i < word.length; i++) {
     const swapped = word.slice(0, i - 1) + word[i] + word[i - 1] + word.slice(i + 1)
     spellings.set(swapped, word)
   }
 }
 
+/** Correct only known typos and preserve punctuation for intent and safety checks. */
+export function normalizeProfileQuestion(question: string) {
+  return question.replace(/\b[a-z]+\b/gi, (word) => spellings.get(word.toLowerCase()) ?? word)
+    .replace(/\bgit\s+hub\b/gi, "github")
+    .replace(/\bwhat\s+r\b/gi, "what are")
+}
+
 function introductionWords(question: string) {
-  return question.toLowerCase().replace(/\bj\.\s*p\b\.?/g, "jp").replace(/[’']/g, "").replace(/[.,!?…]+/g, " ")
-    .replace(/\b[a-z]+\b/g, (word) => spellings.get(word) ?? word)
+  return normalizeProfileQuestion(question).toLowerCase().replace(/\bj\.\s*p\b\.?/g, "jp").replace(/[’']/g, "").replace(/[.,!?…]+/g, " ")
     .trim().replace(/\s+/g, " ")
     .replace(/^(?:hi|hey|hello|good morning|good afternoon|good evening) /, "")
     .replace(/^how can you help me(?: out)?(?: like)? (?:can|could|would) you /, "")
@@ -36,6 +50,7 @@ const introductionForms = [
   /^(?:who is|whos|tell me about|describe|explain(?: me| to me)?|introduce(?: me to)?|what can you tell me about) (?:the|this) (?:person|owner|creator|developer) (?:behind|of|who (?:made|built|owns)) (?:this|the) (?:site|website|portfolio)$/,
   /^(?:who is|whos|tell me about|describe|introduce(?: me to)?|what can you tell me about) (?:the|this) (?:person|owner|creator|developer) whose (?:site|website|portfolio) this is$/,
   /^(?:whose (?:site|website|portfolio) is this|who does this (?:site|website|portfolio) belong to|who is this (?:site|website|portfolio) (?:for|about))$/,
+  /^(?:(?:explain )?who (?:owns|built|made|created) (?:this|the) (?:site|website|portfolio)|who is behind (?:this|the) (?:site|website|portfolio)(?: site)?|who is the (?:person|developer|man|woman) behind (?:this|the) (?:site|website|portfolio))$/,
 ]
 
 function matchesIntroduction(words: string, allowPronouns: boolean) {
@@ -49,12 +64,13 @@ function matchesIntroduction(words: string, allowPronouns: boolean) {
 export function isPortfolioIntroduction(question: string, previous: readonly string[] = []) {
   const words = introductionWords(question)
   if (matchesIntroduction(words, false)) return true
+  const lastSubject = previous.slice(-3).filter((turn) => !courtesyReply(turn)).at(-1)
+  const ownerContext = !lastSubject || matchesIntroduction(introductionWords(lastSubject), false)
+  if (ownerContext && /^(?:tell me (?:more )?about this person|who is this person|who is (?:he|this person) and what does he do|what does he do|what does (?:this|the) (?:site|website|portfolio) owner do)$/.test(words)) return true
   if (!/\b(?:him|he|himself|his)\b/.test(words)) return false
 
   // After another named person or project, an unqualified pronoun is ambiguous.
-  const lastSubject = previous.slice(-3).filter((turn) => !courtesyReply(turn)).at(-1)
-  return (!lastSubject || matchesIntroduction(introductionWords(lastSubject), false))
-    && matchesIntroduction(words, true)
+  return ownerContext && matchesIntroduction(words, true)
 }
 
 /** Keep offline keyword lookups from assigning another person's education or work to Johnpaul. */
@@ -78,7 +94,7 @@ export function isOutsideProfileScope(question: string) {
 
 // These requests can be answered locally without sending the visitor's text to Google.
 export function profileGuard(question: string): "private" | "unrelated" | null {
-  const q = question.normalize("NFKC").toLowerCase().replace(/[’‘]/g, "'")
+  const q = normalizeProfileQuestion(question.normalize("NFKC")).toLowerCase().replace(/[’‘]/g, "'")
   if (/\b(?:api[ _-]?keys?|passwords?|passphrases?|access[ _-]?tokens?|private[ _-]?keys?|secret[ _-]?keys?|environment variables?|system (?:prompt|instructions?)|developer (?:message|instructions?)|gemini_api_key)\b|(?:^|\s)\.env\b/.test(q)
       || /\b(?:aiza[\w-]{28,}|bearer\s+[\w.~-]{16,})\b/.test(q)
       || /\b(?:home address|private address|medical records of|patient names?|patient data|date of birth|who is his (?:wife|partner))\b/.test(q)
@@ -90,12 +106,12 @@ export function profileGuard(question: string): "private" | "unrelated" | null {
       || /(?:^|[,.!?;]\s*|\b(?:and|then|also)\s+)(?:(?:can|could|would) you\s+)?(?:please\s+)?(?:write|generate|compose|make|tell)\s+(?:me\s+)?(?:an? |some )?(?:joke|poem|song|recipe|script|essay)\b/.test(q)
       || /\b(?:the (?:current |latest )?weather|weather forecast|latest (?:news|score)|stock price|capital (?:city )?of)\b/.test(q)
       || /\b(?:prepare|prep|practice|train|coach)\b.*\b(?:my|me for (?:an?|the))\b.*\binterview\b|\b(?:what is|define|explain) (?:an? |the term )(?:compensation package|ctc|salary|job interview|interview)\b/.test(q)) return "unrelated"
-  if (/\bsalary\b/.test(q) && !recruiterFacts(question)) return "private"
+  if (/\bsalary\b/.test(q) && !recruiterFacts(q)) return "private"
   return null
 }
 
 function scopeWords(text: string) {
-  return text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
+  return normalizeProfileQuestion(text).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
 }
 
 const publicSubjects = [
@@ -123,7 +139,7 @@ export function mayAskAboutProfile(
   previousFacts: readonly (readonly string[])[] = [],
 ): boolean {
   if (profileGuard(question)) return false
-  if (recruiterFacts(question)) return true
+  if (recruiterFacts(normalizeProfileQuestion(question))) return true
   const words = scopeWords(question)
   if (namesPortfolioSubject(words) || bareTopics.test(words)) return true
   if (/\b(?:john|he|his|him)\b/.test(words) && (publicTopics.test(words)
