@@ -80,6 +80,14 @@ test("a project follow-up carries its approved subject to the model", async () =
   assert.deepEqual(contents.recentTurns, [{ factIds: ["project-plan0"] }])
 })
 
+test("a question about who might find a project useful keeps the current subject without a model", async () => {
+  const h = harness({ quota: false })
+  const reply = await h.ask("Who might find it useful?", ["Tell me about Plan0"], [["project-plan0"]])
+  assert.deepEqual(reply?.factIds, ["project-plan0"])
+  assert.match(reply.text, /idea|project plan/i)
+  assert.equal(h.modelRequests.length, 0)
+})
+
 test("model prose, invented links and unapproved fact IDs are never displayed", async () => {
   for (const choice of [
     { status: "answer", ids: ["profile"], text: "Invented achievement", links: ["https://example.test/fiction"] },

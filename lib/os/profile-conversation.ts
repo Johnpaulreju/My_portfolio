@@ -103,6 +103,7 @@ const basicQuestions: [RegExp, string][] = [
 function turn(question: string, state: State): { selection: Selection; subjects: string[]; request?: RequestType } | undefined {
   const explicit: string[] = []
   const normalizedQuestion = normalizeProfileQuestion(question)
+    .replace(/^who (?:might|would|could|can) find (?:it|this) (?:useful|helpful)[?.!]*$/i, "What is it for?")
   const q = normalize(normalizedQuestion.replace(/([a-z])[’']s\b/gi, "$1 's")).replace(namedSubject, (name) => {
     explicit.push(names.get(name)!)
     return "@"
