@@ -92,11 +92,11 @@ async function readInput(request: Request): Promise<Input | null> {
   }
 }
 
-async function selectFacts(input: Input, key: string, signal: AbortSignal): Promise<ProfileReply | null> {
+async function selectFacts(input: Input, key: string, signal: AbortSignal, timeoutMs: number): Promise<ProfileReply | "retry" | null> {
   const response = await fetch(endpoint, {
     method: "POST", cache: "no-store", redirect: "error",
     headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-    signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: systemInstruction }] },
       contents: [{ role: "user", parts: [{ text: JSON.stringify({
@@ -113,7 +113,10 @@ async function selectFacts(input: Input, key: string, signal: AbortSignal): Prom
       },
     }),
   })
-  if (!response.ok) { await response.body?.cancel(); return null }
+  if (!response.ok) {
+    await response.body?.cancel()
+    return response.status === 503 ? "retry" : null
+  }
   const candidate = (await response.json()).candidates?.[0]
   if (candidate?.finishReason !== "STOP" || !Array.isArray(candidate.content?.parts)) return null
   const choice = JSON.parse(candidate.content.parts.filter((part: { thought?: boolean }) => !part.thought)
@@ -123,6 +126,19 @@ async function selectFacts(input: Input, key: string, signal: AbortSignal): Prom
   if (choice.status === "clarify") return profileResponses.clarify
   if (choice.status === "answer" && Array.isArray(choice.ids)) return fromFacts(choice.ids, input.question)
   return null
+}
+
+function waitForRetry(signal: AbortSignal): Promise<boolean> {
+  return new Promise((resolve) => {
+    const finish = () => {
+      clearTimeout(timer)
+      signal.removeEventListener("abort", finish)
+      resolve(!signal.aborted)
+    }
+    const timer = setTimeout(finish, 300)
+    signal.addEventListener("abort", finish, { once: true })
+    if (signal.aborted) finish()
+  })
 }
 
 export async function POST(request: Request) {
@@ -146,15 +162,20 @@ export async function POST(request: Request) {
   // Let the grounded model classify unfamiliar phrasing after the direct privacy
   // checks. The shared quota is reserved before every provider request.
   const key = process.env.GEMINI_API_KEY
-  const release = key && canUseFreeGemini(request) ? await tryAcquireGemini(request) : null
-  if (release && key) {
-    try {
-      const reply = await selectFacts(input, key, request.signal)
-      if (reply) return respond(reply)
-    } catch {
-      // Provider errors can contain private configuration. Never serialize them to the browser.
-    } finally {
-      release()
+  if (key && canUseFreeGemini(request)) {
+    for (let attempt = 0; attempt < 2 && !request.signal.aborted; attempt++) {
+      const release = await tryAcquireGemini(request)
+      if (!release) break
+      let reply: ProfileReply | "retry" | null = null
+      try {
+        if (!request.signal.aborted) reply = await selectFacts(input, key, request.signal, attempt === 0 ? 20000 : 3000)
+      } catch {
+        // Provider errors can contain private configuration. Never serialize them to the browser.
+      } finally {
+        release()
+      }
+      if (reply && reply !== "retry") return respond(reply)
+      if (reply !== "retry" || attempt === 1 || !await waitForRetry(request.signal)) break
     }
   }
   const fallback = fallbackProfileSelection(question, previous, previousFacts)

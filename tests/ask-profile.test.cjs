@@ -6,7 +6,7 @@ const fs = require("node:fs")
 const path = require("node:path")
 const vm = require("node:vm")
 
-function harness(fetch, reserve = async () => true) {
+function harness(fetch, reserve = async () => true, signalApi = AbortSignal) {
   const root = path.resolve(__dirname, "..")
   const cache = new Map()
   const env = { NODE_ENV: "test", GEMINI_API_KEY: "test-only" }
@@ -26,7 +26,7 @@ function harness(fetch, reserve = async () => true) {
     }
     vm.runInNewContext(source, {
       module, exports: module.exports, require: localRequire, process: { env }, fetch,
-      Response, Request, URL, AbortSignal, TextDecoder,
+      Response, Request, URL, AbortSignal: signalApi, TextDecoder, setTimeout, clearTimeout,
     }, { filename: file })
     cache.set(file, module.exports)
     return module.exports
@@ -49,6 +49,91 @@ function provider(choice) {
     finishReason: "STOP", content: { parts: [{ text: JSON.stringify(choice) }] },
   }] })
 }
+
+test("a temporary Gemini 503 is retried once with a separate quota reservation", async () => {
+  let calls = 0
+  let reservations = 0
+  const h = harness(() => {
+    calls++
+    return calls === 1 ? new Response(null, { status: 503 }) : provider({ status: "answer", ids: ["languages"] })
+  }, async () => { reservations++; return true })
+  const answer = await (await h.query("Which languages could Johnpaul use in a conversation with a client?")).json()
+  assert.deepEqual(answer.factIds, ["languages"])
+  assert.match(answer.text, /English, Malayalam and Hindi/i)
+  assert.equal(calls, 2)
+  assert.equal(reservations, 2)
+})
+
+test("the retry uses a three-second deadline and aborts a stalled provider request", async () => {
+  const deadlines = []
+  const fakeSignalApi = {
+    any: signals => AbortSignal.any(signals),
+    timeout: milliseconds => {
+      deadlines.push(milliseconds)
+      const controller = new AbortController()
+      // Advance the synthetic clock only for the retry deadline.
+      if (milliseconds === 3000) queueMicrotask(() => controller.abort(new DOMException("deadline", "TimeoutError")))
+      return controller.signal
+    },
+  }
+  let calls = 0
+  let reservations = 0
+  let retryAborted = false
+  const h = harness((_url, init) => {
+    calls++
+    if (calls === 1) return new Response(null, { status: 503 })
+    return new Promise((_resolve, reject) => {
+      init.signal.addEventListener("abort", () => {
+        retryAborted = init.signal.aborted
+        reject(init.signal.reason)
+      }, { once: true })
+    })
+  }, async () => { reservations++; return true }, fakeSignalApi)
+  const answer = await (await h.query("Which languages could Johnpaul use in a conversation with a client?")).json()
+  assert.deepEqual(deadlines, [20000, 3000])
+  assert.equal(retryAborted, true)
+  assert.equal(calls, 2)
+  assert.equal(reservations, 2)
+  assert.match(answer.text, /English, Malayalam and Hindi/i)
+})
+
+test("a refused second quota reservation prevents a retry and serves the portfolio answer", async () => {
+  let calls = 0
+  let reservations = 0
+  const h = harness(() => { calls++; return new Response(null, { status: 503 }) },
+    async () => { reservations++; return reservations === 1 })
+  const answer = await (await h.query("Which languages could Johnpaul use in a conversation with a client?")).json()
+  assert.match(answer.text, /English, Malayalam and Hindi/i)
+  assert.equal(reservations, 2)
+  assert.equal(calls, 1)
+})
+
+test("rate limiting and timeouts never trigger a Gemini retry", async () => {
+  for (const outcome of ["rate limit", "timeout"]) {
+    let calls = 0
+    let reservations = 0
+    const h = harness(() => {
+      calls++
+      if (outcome === "timeout") throw new DOMException("provider deadline", "TimeoutError")
+      return new Response(null, { status: 429 })
+    }, async () => { reservations++; return true })
+    const answer = await (await h.query("Which languages could Johnpaul use in a conversation with a client?")).json()
+    assert.match(answer.text, /English, Malayalam and Hindi/i)
+    assert.equal(calls, 1, outcome)
+    assert.equal(reservations, 1, outcome)
+  }
+})
+
+test("repeated Gemini 503 responses stop after one retry and use the portfolio fallback", async () => {
+  let calls = 0
+  let reservations = 0
+  const h = harness(() => { calls++; return new Response(null, { status: 503 }) },
+    async () => { reservations++; return true })
+  const answer = await (await h.query("Which languages could Johnpaul use in a conversation with a client?")).json()
+  assert.match(answer.text, /English, Malayalam and Hindi/i)
+  assert.equal(calls, 2)
+  assert.equal(reservations, 2)
+})
 
 test("Gemini selects approved education facts; extra provider prose and URLs never reach visitors", async () => {
   let calls = 0

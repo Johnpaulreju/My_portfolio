@@ -32,7 +32,7 @@ function harness({ choice = { status: "answer", ids: ["profile"] }, quota = true
       return Response.json({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify(choice) }] } }] })
     }
     vm.runInNewContext(source, { module, exports: module.exports, require: localRequire,
-      process: { env }, fetch, Response, Request, URL, AbortSignal, TextDecoder }, { filename: file })
+      process: { env }, fetch, Response, Request, URL, AbortSignal, TextDecoder, setTimeout, clearTimeout }, { filename: file })
     cache.set(file, module.exports)
     return module.exports
   }

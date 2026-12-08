@@ -34,6 +34,7 @@ export function fallbackProfileSelection(question: string, previous: readonly st
     return resolveProfileConversation("What is its implementation?", previous, previousFacts)
   }
   if (/^where (?:was|is) he educated$/.test(q)) return { ids: ["education"] }
+  if (/^(?:what(?:'s| is) his experience|what work has he done)$/.test(q)) return { ids: ["experience"] }
   if (/^(?:(?:give me a sense of|tell me about) his technical background)$/.test(q)) return { ids: ["skills"] }
   if (/^(?:which|what) of his projects (?:show|demonstrate) (?:ai|machine learning)(?: experience)?$/.test(q)) {
     return { ids: ["project-clinical-emr", "project-conversational-avatars", "project-icu-research", "project-plan0"] }

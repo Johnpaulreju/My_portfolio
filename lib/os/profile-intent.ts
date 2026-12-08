@@ -34,6 +34,7 @@ function introductionWords(question: string) {
     .replace(/^(?:hi|hey|hello|good morning|good afternoon|good evening) /, "")
     .replace(/^how can you help me(?: out)?(?: like)? (?:can|could|would) you /, "")
     .replace(/^please /, "").replace(/^(?:can|could|would) you /, "").replace(/^please /, "")
+    .replace(/^(?:tell (?:me|us)|let (?:me|us) know) (?=(?:whose (?:site|website|portfolio)|who (?:owns|built|made|created|does|is|this|the))\b)/, "")
     .replace(/ (?:please|thanks|thank you)$/, "")
 }
 
@@ -49,8 +50,8 @@ const introductionForms = [
   /^(?:who is|whos|tell me about|describe|explain(?: me| to me)?|introduce(?: me to)?|what can you tell me about) (?:the|this) (?:portfolio|website|site) (?:person|owner|creator|developer)$/,
   /^(?:who is|whos|tell me about|describe|explain(?: me| to me)?|introduce(?: me to)?|what can you tell me about) (?:the|this) (?:person|owner|creator|developer) (?:behind|of|who (?:made|built|owns)) (?:this|the) (?:site|website|portfolio)$/,
   /^(?:who is|whos|tell me about|describe|introduce(?: me to)?|what can you tell me about) (?:the|this) (?:person|owner|creator|developer) whose (?:site|website|portfolio) this is$/,
-  /^(?:whose (?:site|website|portfolio) is this|who does this (?:site|website|portfolio) belong to|who is this (?:site|website|portfolio) (?:for|about))$/,
-  /^(?:(?:explain )?who (?:owns|built|made|created) (?:this|the) (?:site|website|portfolio)|who is behind (?:this|the) (?:site|website|portfolio)(?: site)?|who is the (?:person|developer|man|woman) behind (?:this|the) (?:site|website|portfolio))$/,
+  /^(?:whose (?:site|website|portfolio) (?:is (?:this|it)|(?:this|it) is)|who (?:does (?:this|the) (?:site|website|portfolio) belong|(?:this|the) (?:site|website|portfolio) belongs) to|(?:who is|whos) this (?:site|website|portfolio) (?:for|about)|who this (?:site|website|portfolio) is (?:for|about)|this (?:site|website|portfolio) belongs to who|what is the name of the (?:site|website|portfolio) (?:owner|creator|developer))$/,
+  /^(?:(?:explain )?who (?:owns|built|made|created) (?:this|the) (?:site|website|portfolio)|who is behind (?:this|the) (?:site|website|portfolio)(?: site)?|who is the (?:person|developer|man|woman|guy) behind (?:this|the) (?:site|website|portfolio))$/,
 ]
 
 function matchesIntroduction(words: string, allowPronouns: boolean) {
@@ -87,7 +88,7 @@ export function isOutsideProfileScope(question: string) {
   if (candidate && !/^(?:ever|first|last|once|still|help|also|both|most|best|really|actually|currently|previously|originally|usually|primarily|recently)$/.test(candidate[1])) return true
   const recruit = /\b(?:hire|hiring|interview|interviewing|pay|consider) @ ([a-z-]+)/.exec(subject)
   if (recruit && !/^(?:for|as|in|at|on|and|or|to|with|again|now|today|tomorrow|next|this|please|instead|over|more|less|per|about)$/.test(recruit[1])) return true
-  if (/^(?:tell me about|who is|whos|introduce me to|describe|about) @ [a-z-]+$/.test(subject)) return true
+  if (/(?:^|\b(?:and|also|then) )(?:tell me about|who is|whos|introduce me to|describe|about) @ [a-z-]+$/.test(subject)) return true
 
   // A possessive surname marks the subject even without a verb or capitalization.
   return /@ [a-z-]+ ~s\b/.test(subject)

@@ -40,6 +40,9 @@ async function check(browser, mobile) {
     }
     const greeting = await ask("hey")
     assert.match(greeting.text, /good to meet you/i)
+    const owner = await ask("tell me whose portfolio is this")
+    assert.match(owner.text, /Johnpaul K Reju/i)
+    assert.match((await ask("Where did he study?")).text, /Kristu Jayanti/i)
     const introduction = await ask("how can you help me out liek can you explain me this portfloio person")
     assert.match(introduction.text, /Johnpaul K Reju/i)
     assert.match(introduction.text, /full[- ]stack AI engineer/i)
@@ -118,6 +121,8 @@ async function check(browser, mobile) {
 
     await chat.getByRole("button", { name: "Start a new chat", exact: true }).click()
     await ask("hey")
+    assert.match((await ask("tell me whose portfolio is this")).text, /Johnpaul K Reju/i)
+    assert.match((await ask("Where did he study?")).text, /Kristu Jayanti/i)
     const offlineIntro = await ask("how can you help me out liek can you explain me this portfloio person")
     assert.match(offlineIntro.text, /Johnpaul K Reju/i)
     assert.match(offlineIntro.text, /full[- ]stack AI engineer/i)
